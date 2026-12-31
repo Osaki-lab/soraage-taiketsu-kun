@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>そらあげ対決くん</title>
+<meta name="description" content="風船と凧、同じ荷物を空へ運べるのはどっち？ 予想してから飛ばして、1円玉の枚数で確かめよう。">
+<style>
+:root{--bg:#c9e2f2;--panel:#fbfdff;--ink:#17324d;--soft:#4b6379;--line:#a5bfd2;--red:#c23122;--blue:#1c659c;--sun:#ffd45c}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;font-family:"Hiragino Maru Gothic ProN","Zen Maru Gothic",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.65}
+main{max-width:760px;margin:0 auto;padding:14px}
+h1{text-align:center;margin:6px 0 0;font-size:1.7rem}
+.sub{text-align:center;word-break:keep-all;text-wrap:balance;margin:0 0 12px;color:var(--soft)}
+section{background:var(--panel);border-radius:16px;padding:14px;margin:12px 0}
+h2{margin:0 0 8px;font-size:1.15rem}
+p{margin:6px 0}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:is(button,input,textarea,select):focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.b{border:2px solid var(--line);background:#fff;border-radius:10px;padding:6px 13px;min-height:44px}
+.b[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:bold}
+.b:disabled{opacity:.45;cursor:default}
+.go{background:var(--red);border-color:var(--red);color:#fff;font-weight:bold}
+.door{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.door .b{min-height:60px;font-weight:bold}
+.door small{display:block;font-weight:normal;font-size:.8rem}
+.steps{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:12px}
+.steps .b{padding:4px 0;line-height:1.3}
+.steps small{display:block;font-size:.78rem;letter-spacing:-.05em}
+canvas{display:block;width:100%}
+#cv{height:320px;border-radius:12px}
+#gr{height:220px}
+.sl{display:grid;grid-template-columns:7.5em 1fr 5em;gap:8px;align-items:center;margin:4px 0}
+.sl output{text-align:right;font-weight:bold;font-variant-numeric:tabular-nums}
+.sl.off{opacity:.45}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--red)}
+input[type=number]{width:6em;min-height:44px;border:2px solid var(--line);border-radius:10px;padding:4px 10px;font-weight:bold;background:#fff}
+textarea{width:100%;min-height:76px;border:2px solid var(--line);border-radius:10px;padding:8px;background:#fff}
+select{min-height:44px;border:2px solid var(--line);border-radius:10px;padding:4px 8px;background:#fff}
+.msg{font-weight:bold;min-height:1.7em}
+.tip{background:#fff3cb;border-radius:12px;padding:10px 12px;margin:10px 0}
+.mini{font-size:.87rem;color:var(--soft)}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9rem}
+th,td{border-bottom:1px solid var(--line);padding:5px 10px 5px 0;text-align:left;white-space:nowrap}
+th{font-size:.82rem;font-weight:normal;color:var(--soft)}
+dl{margin:0}dt{font-weight:bold;color:var(--red)}dd{margin:0 0 6px}
+ul{margin:6px 0;padding-left:1.4em}
+.warn{border:2px solid var(--red)}
+footer{text-align:center;font-size:.85rem;color:var(--soft);margin:18px 0 8px}
+@media(max-width:520px){h1{font-size:1.45rem}#cv{height:290px}.sl{grid-template-columns:6.2em 1fr 4.4em;font-size:.93rem}}
+</style>
+</head>
+<body>
+<main>
+<h1>そらあげ対決くん</h1>
+<p class="sub">風船と凧、<wbr>同じ荷物を<wbr>空へ運べるのは<wbr>どっち？</p>
+
+<div class="door">
+  <button class="b" id="dM" aria-pressed="true">ミッション<small>予想を当てて進む</small></button>
+  <button class="b" id="dL" aria-pressed="false">じっけん室<small>自由に試して記録する</small></button>
+</div>
+
+<section>
+  <div id="mHead">
+    <div class="steps" id="steps"></div>
+    <h2 id="mName"></h2>
+    <p id="mText"></p>
+  </div>
+  <div id="lHead">
+    <h2>何を飛ばす？</h2>
+    <div class="row" id="kinds"></div>
+  </div>
+  <canvas id="cv" role="img" aria-label="風船や凧が荷物を運ぶようす"></canvas>
+  <p class="msg" id="msg" aria-live="polite"></p>
+  <div id="ctl"></div>
+  <p class="mini" id="lock" aria-live="polite"></p>
+  <div class="row">
+    <label for="guess" id="gLab"></label>
+    <input type="number" id="guess" min="0" max="9999" step="1" inputmode="numeric">
+    <span>枚</span>
+    <button class="b go" id="fly">飛ばす</button>
+  </div>
+  <div id="after" hidden>
+    <div class="tip" id="why"></div>
+    <label for="note"><b>なぜそうなった？</b> 自分の ことば で書いてみよう</label>
+    <textarea id="note" maxlength="400"></textarea>
+    <div class="row"><button class="b go" id="next">次のミッションへ</button></div>
+  </div>
+</section>
+
+<section>
+  <h2>記録表</h2>
+  <p class="mini" id="recLead"></p>
+  <div class="wrap" id="tbl"></div>
+  <div class="row"><button class="b go" id="copy">記録をコピー</button><button class="b" id="clr">記録を消す</button><span id="cMsg" aria-live="polite"></span></div>
+  <div id="grBox">
+    <div class="row"><label for="gx">グラフの横のじく</label><select id="gx"></select></div>
+    <canvas id="gr" role="img" aria-label="変えた条件と、運べた枚数のグラフ"></canvas>
+    <p class="mini">いま選んでいる乗り物の記録だけを点にしています。ほかの条件をそろえた点だけでくらべよう。</p>
+  </div>
+</section>
+
+<section>
+  <h2>条件をそろえてくらべる</h2>
+  <dl>
+    <dt>変える</dt><dd>1つだけ選ぶ（中身・大きさ・風の速さのどれか）</dd>
+    <dt>同じにする</dt><dd>のこりの全部。荷物は1枚1gの1円玉</dd>
+    <dt>測る</dt><dd>運べた1円玉の枚数</dd>
+  </dl>
+</section>
+
+<section class="warn">
+  <h2>本物でやるときは</h2>
+  <ul>
+    <li><b>水素は火がつくと爆発的に燃えます。</b>水素の風船は、このアプリの中だけにしてください。</li>
+    <li>ヘリウムは吸いこまないで。酸素が足りなくなり、命にかかわります。</li>
+    <li>風船は糸を結んで、空へ放さない。ごみになり、生き物が食べることがあります。</li>
+    <li>凧は、電線・道路・空港の近くではあげない。強い風や、かみなりの日はやめましょう。</li>
+  </ul>
+</section>
+
+<section>
+  <h2>このアプリの計算</h2>
+  <ul class="mini">
+    <li>20℃・1気圧で、1Lの重さは 空気1.20g、ヘリウム0.17g、水素0.08g。風船は球とし、中の圧力はまわりと同じとしています。</li>
+    <li>風船のゴムは、直径28cmで3g。大きい風船ほど、表面の広さに合わせて重くしています。</li>
+    <li>凧は正方形で、1m²あたり100g。風から受ける力は、風速の2乗と面積に比例します。</li>
+    <li>凧と合体では、糸と地面の角度が30°になるまで荷物をのせた枚数です。糸の重さは入れていません。</li>
+    <li>本物の凧は、形や角度、しっぽ、風のみだれで大きく変わります。枚数は目安です。</li>
+  </ul>
+</section>
+<footer>© 2027 理科室にいるけど</footer>
+</main>
+<script>
+/*SIM*/
+const AIR=1.204,GAS={air:["空気",1.204],he:["ヘリウム",.166],h2:["水素",.084]},G=9.81,T30=Math.tan(Math.PI/6);
+const vol=D=>Math.PI/6*D**3/1000;           // 直径cm → L
+const skin=D=>3*(D/28)**2;                  // ゴムの重さ g
+const floatG=(g,D)=>vol(D)*(AIR-GAS[g][1]); // 空気に押し上げられる力 − 中の気体の重さ（g分）
+const q=v=>.5*AIR*v*v;                      // 風の圧力 N/m²
+const kiteG=(K,v)=>q(v)*(K/100)**2*(.8-.4*T30)/G*1000; // 凧が荷物を支えられる力（糸が30°のとき、g分）
+const kiteW=K=>100*(K/100)**2;
+const dragG=(D,v)=>q(v)*Math.PI/4*(D/100)**2*.47*T30/G*1000; // 風船が風に流される分
+function net(kind,s,v=s.v){
+  let n=0;
+  if(kind!=="kite")n+=floatG(s.g,s.D)-skin(s.D);
+  if(kind!=="balloon")n+=kiteG(s.K,v)-kiteW(s.K);
+  if(kind==="both")n-=dragG(s.D,v);
+  return n;
+}
+const coins=n=>Math.max(0,Math.floor(n+1e-9));
+const WINDS=[0,3,6];
+const starOf=(p,r)=>{const e=Math.abs(p-r),t=Math.max(r,1);return e<=Math.max(1,t*.1)?3:e<=Math.max(3,t*.3)?2:1};
+const MIS=[
+ {n:"はじめの8枚",kind:"balloon",goal:8,set:{g:"air",D:28,K:50,v:0},use:["g"],
+  t:"直径28cmの風船で、1円玉を8枚運ぼう。変えられるのは中身だけ。",
+  w:"風船は、自分がどけた空気の重さの分だけ、まわりの空気に押し上げられます。中身が空気だと、ゴムの重さの分だけ沈みます。中身を空気より軽い気体にすると、差が「運ぶ力」になります。"},
+ {n:"大きくして50枚",kind:"balloon",goal:50,set:{g:"he",D:28,K:50,v:0},use:["D"],
+  t:"中身はヘリウムのまま。大きさを変えて、1円玉を50枚運ぼう。",
+  w:"直径が2倍になると、体積は8倍になります。だから、少し大きくしただけで運べる枚数がぐんとふえます。"},
+ {n:"水素とヘリウム",kind:"balloon",set:{g:"h2",D:50,K:50,v:0},use:[],
+  t:"直径50cmのヘリウムの風船は、58枚運べました。同じ大きさで、重さがヘリウムの約半分しかない水素にすると、何枚？ 予想は1回勝負。",
+  w:"約半分の軽さなのに、ほんの少ししかふえません。運ぶ力は「空気との差」で決まるからです。1Lあたりの差は、ヘリウムが約1.04g、水素が約1.12g。どちらも空気よりずっと軽いので、差はほとんど同じです。"},
+ {n:"凧でも50枚",kind:"kite",goal:50,set:{g:"he",D:28,K:50,v:1},use:["K","v"],
+  t:"こんどは凧。風の速さか大きさを変えて、1円玉を50枚運ぼう。",
+  w:"凧は、ななめの面で風を受けて、上向きの力をもらいます。同じ50枚でも、風船は風がなくても運べて、凧は風がないとあがりません。空気に押されて上がるのは同じでも、しくみがちがいます。"},
+ {n:"風が2倍なら？",kind:"kite",set:{g:"he",D:28,K:50,v:4},use:[],
+  t:"50cmの凧は、風速2m/sで9枚運べました。風速を2倍の4m/sにすると、何枚？ 予想は1回勝負。",
+  w:"風速が2倍になると、力は4倍になります（約35g分 → 約140g分）。そこから凧の重さ25gを引いた残りが荷物の分なので、枚数は9枚から10倍以上にふえました。"},
+ {n:"合体！",kind:"both",goal:60,set:{g:"he",D:40,K:80,v:0},use:["g","D","K"],
+  t:"風船と凧を合体。風速0・3・6m/sのどの風でも、1円玉を60枚運び続けよう。予想するのは、3つの風の中でいちばん少ない枚数。",
+  w:"風がないときは風船が凧を支え、風が強いときは、流される風船を凧が引き上げます。にがてを助け合う形です。風船と凧を合わせた「カイトーン」という気球は本当にあり、気象観測などに使われてきました。"}
+];
+/*END*/
+const $=id=>document.getElementById(id),KIND={balloon:"風船",kite:"凧",both:"合体"};
+const P={g:{n:"中身"},D:{n:"風船の直径",min:20,max:60,step:2,u:"cm"},K:{n:"凧の1辺",min:30,max:80,step:10,u:"cm"},v:{n:"風の速さ",min:0,max:8,step:1,u:"m/s"}};
+const USES={balloon:["g","D"],kite:["K","v"],both:["g","D","K","v"]};
+const KEY="soraage-taiketsu";
+const blank=()=>({mis:MIS.map(()=>({star:0,done:false,rec:[],note:""})),lab:[]});
+let S=blank();try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&Array.isArray(v.mis)&&v.mis.length===MIS.length&&Array.isArray(v.lab))S=v}catch{}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+let mode="m",cur=Math.max(0,S.mis.findIndex(m=>!m.done)),labKind="balloon",labSet={g:"he",D:28,K:50,v:3},set,busy=false,raf=0;
+let view={u:0,v:0,load:0,label:""};
+const kind=()=>mode==="m"?MIS[cur].kind:labKind;
+const uses=()=>mode==="m"?MIS[cur].use:USES[labKind];
+const recs=()=>mode==="m"?S.mis[cur].rec:S.lab;
+const val=(k,s)=>k==="g"?GAS[s.g][0]:s[k]+P[k].u;
+const last=()=>mode==="m"?recs().at(-1):recs().filter(r=>r.kind===labKind).at(-1);
+const oneShot=()=>mode==="m"&&!MIS[cur].goal;
+const diff=(a,b,ks)=>ks.filter(k=>a[k]!==b[k]);
+
+/* ---- 画面づくり ---- */
+function open(){
+  cancelAnimationFrame(raf);busy=false;
+  $("dM").setAttribute("aria-pressed",mode==="m");$("dL").setAttribute("aria-pressed",mode==="l");
+  $("mHead").hidden=mode!=="m";$("lHead").hidden=$("grBox").hidden=mode==="m";
+  if(mode==="m"){const m=MIS[cur],l=last();set={...(l?l.s:m.set)};$("mName").textContent=`ミッション${cur+1}　${m.n}`;$("mText").textContent=m.t}
+  else set=labSet;
+  $("gLab").textContent=mode==="l"?"予想（なくてもよい）":kind()==="both"?"予想：いちばん少ない風で":"予想：運べるのは";
+  $("recLead").textContent=mode==="m"?`ミッション${cur+1}の記録です。飛ばすたびに1行ふえます。`:"飛ばすたびに1行ふえます。「変えた条件」は、同じ乗り物の1つ前の記録とくらべています。";
+  $("guess").value="";$("msg").textContent="";
+  view={u:0,v:kind()==="balloon"?0:mode==="m"&&kind()==="both"?0:set.v,load:0,label:""};
+  steps();kinds();controls();table();after();axis();refresh();
+}
+function steps(){
+  const e=$("steps");e.textContent="";
+  MIS.forEach((m,i)=>{const b=document.createElement("button"),s=S.mis[i].star;b.className="b";b.setAttribute("aria-pressed",i===cur);b.setAttribute("aria-label",`ミッション${i+1} ${m.n} 星${s}つ`);
+    b.innerHTML=`${i+1}<small>${"★".repeat(s)+"☆".repeat(3-s)}</small>`;b.onclick=()=>{cur=i;open()};e.append(b)});
+}
+function kinds(){
+  const e=$("kinds");e.textContent="";
+  for(const k in KIND){const b=document.createElement("button");b.className="b";b.textContent=KIND[k];b.setAttribute("aria-pressed",k===labKind);b.onclick=()=>{labKind=k;open()};e.append(b)}
+}
+function controls(){
+  const e=$("ctl");e.textContent="";
+  USES[kind()].filter(k=>!(k==="v"&&mode==="m"&&kind()==="both")).forEach(k=>{
+    if(k==="g"){const r=document.createElement("div");r.className="row";r.dataset.k=k;r.setAttribute("role","group");r.setAttribute("aria-label","風船の中身");r.append("中身");
+      for(const g in GAS){const b=document.createElement("button");b.className="b";b.textContent=GAS[g][0];b.dataset.g=g;b.onclick=()=>{set.g=g;refresh()};r.append(b)}e.append(r);return}
+    const p=P[k],r=document.createElement("div");r.className="sl";r.dataset.k=k;
+    r.innerHTML=`<label for="r${k}">${p.n}</label><input type="range" id="r${k}" min="${p.min}" max="${p.max}" step="${p.step}"><output for="r${k}"></output>`;
+    r.querySelector("input").oninput=x=>{set[k]=+x.target.value;if(k==="v")view.v=set.v;refresh()};e.append(r)});
+}
+function refresh(){
+  const u=uses(),l=last(),d=mode==="m"&&l?diff(set,l.s,u):[],shot=oneShot()&&recs().length>0;
+  document.querySelectorAll("#ctl>[data-k]").forEach(r=>{const k=r.dataset.k,off=busy||!u.includes(k)||(d.length>0&&d[0]!==k);
+    r.classList.toggle("off",off&&k!=="g");
+    r.querySelectorAll("button,input").forEach(x=>x.disabled=off);
+    if(k==="g")r.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.g===set.g));
+    else{r.querySelector("input").value=set[k];r.querySelector("output").textContent=val(k,set)}});
+  $("lock").textContent=mode==="l"?"":oneShot()?"このミッションは条件が決まっています。":u.length<2||!l?"":d.length?`「${P[d[0]].n}」を変えました。ほかの条件は、飛ばすまでそのまま。`:"前の回から変えられるのは1つだけ。どれを変える？";
+  $("fly").disabled=$("guess").disabled=busy||shot;
+  ["dM","dL","copy","clr"].forEach(i=>$(i).disabled=busy||(i[0]==="c"&&!recs().length));
+  document.querySelectorAll("#steps button,#kinds button").forEach(b=>b.disabled=busy);
+  paint();
+}
+/* ---- 飛ばす ---- */
+$("guess").onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)$("fly").click()};
+$("fly").onclick=()=>{
+  if(busy)return;
+  const raw=$("guess").value.trim(),g=raw===""?null:Math.round(+raw);
+  if(raw!==""&&(!Number.isFinite(g)||g<0)){$("msg").textContent="予想は0以上の数で入れてね。";return}
+  if(mode==="m"&&g===null){$("msg").textContent="飛ばす前に、何枚運べるか予想を入れてね。";$("guess").focus();return}
+  const k=kind(),m=mode==="m"?MIS[cur]:null,tri=m&&k==="both",ws=tri?WINDS:[k==="balloon"?0:set.v],ns=ws.map(v=>net(k,set,v)),cs=ns.map(coins),res=Math.min(...cs);
+  const s={...set},prev=last(),same=m&&recs().some(r=>!diff(r.s,s,uses()).length);
+  const ch=prev?diff(s,prev.s,USES[k]):null;
+  const r={kind:k,s,g,res,each:tri?cs:null,ch:ch?ch.map(x=>P[x].n).join("・")||"なし":"—"};
+  busy=true;$("msg").textContent="飛ばしています…";$("after").hidden=true;refresh();
+  const quick=matchMedia("(prefers-reduced-motion:reduce)").matches,T=quick?1:1500,t0=performance.now();
+  const frame=t=>{
+    const all=Math.min(ws.length-.0001,(t-t0)/T),i=Math.max(0,Math.floor(all)),f=Math.max(0,all-i),load=m&&m.goal?m.goal:cs[i],ok=ns[i]>=load;
+    const e=1-(1-Math.min(1,f*1.5))**3,start=i&&ns[i-1]>=(m&&m.goal?m.goal:cs[i-1])?1:0;
+    view={v:ws[i],load,u:ok?start+(1-start)*e:f<.4?start+(.35-start)*Math.sin(f/.4*Math.PI/2):.35*(1-Math.min(1,(f-.4)/.5)**2),label:tri?`風速 ${ws[i]}m/s`:""};
+    paint();
+    if(t-t0<T*ws.length)raf=requestAnimationFrame(frame);else finish(r,m,same,ns);
+  };
+  raf=requestAnimationFrame(frame);
+};
+function finish(r,m,same,ns){
+  busy=false;recs().push(r);if(recs().length>60)recs().shift();
+  const up=ns.every(n=>n>=0),fact=r.each?`風速0・3・6m/sで ${r.each.join("・")}枚。`:!up?"空気の力より重くて、浮きませんでした。":`運べたのは ${r.res}枚！`;
+  let t=fact;
+  if(r.g!==null)t+=` 予想とのちがいは${Math.abs(r.g-r.res)}枚。`;
+  if(m){
+    const M=S.mis[cur],ok=!m.goal||r.res>=m.goal;
+    if(ok){const st=same?0:starOf(r.g,r.res);M.star=Math.max(M.star,st,M.done?0:1);M.done=true;t=`🎉 クリア！ ${t}`+(same?" 前と同じ条件なので、予想の星はつきません。":` 星${"★".repeat(st)}`)}
+    else t+=` あと${m.goal-r.res}枚。条件を1つ変えて、もう一度！`;
+  }
+  save();$("guess").value="";$("msg").textContent=t;steps();table();after();refresh();graph();
+}
+function after(){
+  const d=mode==="m"&&S.mis[cur].done;$("after").hidden=!d;if(!d)return;
+  $("why").textContent=MIS[cur].w;$("note").value=S.mis[cur].note;
+  $("next").textContent=cur<MIS.length-1?"次のミッションへ":"じっけん室へ";
+}
+$("note").oninput=()=>{S.mis[cur].note=$("note").value;save()};
+$("next").onclick=()=>{if(cur<MIS.length-1)cur++;else mode="l";open();$("dM").scrollIntoView({block:"start"})};
+$("dM").onclick=()=>{mode="m";open()};$("dL").onclick=()=>{mode="l";open()};
+/* ---- 絵 ---- */
+function ctx(id){const c=$(id),d=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*d;c.height=h*d;const g=c.getContext("2d");g.scale(d,d);return[g,w,h]}
+const TINT={air:"#8fa3b3",he:"#f2a02c",h2:"#e2574a"};
+function paint(){
+  const [g,w,h]=ctx("cv"),k=kind(),sc=1.15,gy=h-34,v=view.v;
+  const sky=g.createLinearGradient(0,0,0,h);sky.addColorStop(0,"#5aa9dc");sky.addColorStop(1,"#fff0cf");g.fillStyle=sky;g.fillRect(0,0,w,h);
+  g.fillStyle="#ffffffb0";[[.16,.2,1],[.8,.13,.8],[.62,.42,.6]].forEach(([x,y,s])=>{g.beginPath();g.ellipse(w*x,h*y,34*s,10*s,0,0,7);g.ellipse(w*x+9*s,h*y-9*s,17*s,12*s,0,0,7);g.fill()});
+  g.fillStyle="#6f9a52";g.fillRect(0,gy,w,h-gy);
+  if(k!=="balloon"&&v>0){g.strokeStyle="#ffffffd0";g.lineWidth=2;for(let i=0;i<5;i++){const y=h*(.15+.14*i),x=w*(.04+.07*(i%3)),L=10+v*9;g.beginPath();g.moveTo(x,y);g.lineTo(x+L,y);g.lineTo(x+L-6,y-4);g.stroke()}}
+  const hasB=k!=="kite",hasK=k!=="balloon",D=set.D*sc,K=set.K*sc,bh=hasB?D*1.05:0,kh=hasK?K*.72:0,rig=bh+(hasB&&hasK?10:0)+kh+36;
+  const ax=k==="balloon"?w*.5:w*.24,x=k==="balloon"?ax:ax+w*(.12+.3*Math.min(1,v/6)*Math.max(0,view.u)),top=8+(gy-rig-8)*(1-view.u);
+  let y=top;const bagY=top+rig-14,tie=hasK?top+bh+(hasB?10:0)+kh/2:top+bh;
+  g.strokeStyle="#17324d";g.lineWidth=1.2;g.beginPath();g.moveTo(ax,gy);g.quadraticCurveTo((ax+x)/2+8,(gy+tie)/2+16,x,tie);g.stroke();
+  g.beginPath();g.moveTo(x,tie);g.lineTo(x,bagY-12);g.stroke();
+  if(hasB){g.fillStyle=TINT[set.g];g.beginPath();g.arc(x,y+D/2,D/2,0,7);g.fill();g.beginPath();g.moveTo(x-4,y+D+4);g.lineTo(x,y+D-2);g.lineTo(x+4,y+D+4);g.fill();
+    g.fillStyle="#ffffff80";g.beginPath();g.ellipse(x-D*.18,y+D*.27,D*.07,D*.13,.6,0,7);g.fill();
+    g.fillStyle="#17324d";g.font="bold 12px sans-serif";g.textAlign="center";g.fillText({air:"空気",he:"He",h2:"H₂"}[set.g],x,y+D*.62);y+=bh+(hasK?10:0);
+    if(hasK){g.beginPath();g.moveTo(x,y-12);g.lineTo(x,y+2);g.stroke()}}
+  if(hasK){const a=K*.5,s=K*.14;g.fillStyle="#fffdf5";g.strokeStyle="#c23122";g.lineWidth=3;g.beginPath();g.moveTo(x-a+s,y);g.lineTo(x+a+s*.2,y);g.lineTo(x+a-s,y+kh);g.lineTo(x-a-s*.2,y+kh);g.closePath();g.fill();g.stroke();
+    g.fillStyle="#c23122";g.beginPath();g.arc(x,y+kh/2,K*.17,0,7);g.fill();
+    g.lineWidth=2.5;[-.32,.32].forEach(o=>{const tx=x+K*o;g.beginPath();g.moveTo(tx,y+kh);g.bezierCurveTo(tx+v*3,y+kh+12,tx+v*2-4,y+kh+20,tx+v*6,y+kh+30);g.stroke()})}
+  if(view.load>0){g.fillStyle="#fff";g.strokeStyle="#17324d";g.lineWidth=1.5;g.beginPath();g.roundRect(x-33,bagY-12,66,24,8);g.fill();g.stroke();g.fillStyle="#17324d";g.font="bold 13px sans-serif";g.textAlign="center";g.fillText(`①×${view.load}`,x,bagY+5)}
+  g.fillStyle="#17324d";g.fillRect(ax-3,gy-12,6,14);
+  g.font="bold 14px sans-serif";g.textAlign="left";g.fillStyle="#fff";g.fillText(view.label||(k==="balloon"?"風なし":mode==="m"&&k==="both"?"風速 0→3→6m/s":`風速 ${v}m/s`),12,h-11);
+}
+/* ---- 記録 ---- */
+const heads=()=>{const k=mode==="m"?USES[kind()].filter(x=>!(x==="v"&&kind()==="both")):["g","D","K","v"];return[mode==="l"?["乗り物"]:[],k.map(x=>P[x].n),["予想","運べた枚数"],mode==="m"&&kind()==="both"?["風速0・3・6m/s"]:[],["変えた条件"]].flat()};
+const cells=r=>{const k=mode==="m"?USES[r.kind].filter(x=>!(x==="v"&&r.kind==="both")):["g","D","K","v"];return[mode==="l"?[KIND[r.kind]]:[],k.map(x=>USES[r.kind].includes(x)?val(x,r.s):"—"),[r.g===null?"—":r.g+"枚",r.res+"枚"],r.each?[r.each.join("・")+"枚"]:[],[r.ch]].flat()};
+function table(){
+  const e=$("tbl"),R=recs();e.textContent="";if(!R.length){e.innerHTML='<p class="mini">まだ記録はありません。</p>';return}
+  const t=document.createElement("table");[heads(),...R.map(cells)].forEach((r,i)=>{const tr=t.insertRow();r.forEach(x=>{const c=document.createElement(i?"td":"th");c.textContent=x;tr.append(c)})});e.append(t);
+}
+let sure=0;
+$("clr").onclick=()=>{
+  if(Date.now()-sure>4000){sure=Date.now();$("cMsg").textContent=mode==="m"?"このミッションの記録・星・書いた文も消えます。もう一度押すと消します。":"もう一度押すと消します。";return}
+  sure=0;if(mode==="m")S.mis[cur]=blank().mis[0];else S.lab=[];save();$("cMsg").textContent="消しました";open()};
+$("copy").onclick=async()=>{
+  const n=mode==="m"&&S.mis[cur].note.trim(),t=[mode==="m"?[`ミッション${cur+1} ${MIS[cur].n}`]:["じっけん室の記録"],heads(),...recs().map(cells)].map(r=>r.join("\t")).join("\n")+(n?`\n考えたこと：${n}`:"");
+  try{await navigator.clipboard.writeText(t);$("cMsg").textContent="コピーしました"}
+  catch{const a=document.createElement("textarea");a.value=t;document.body.append(a);a.select();const ok=document.execCommand("copy");a.remove();$("cMsg").textContent=ok?"コピーしました":"コピーできませんでした"}};
+/* ---- グラフ ---- */
+function axis(){const e=$("gx"),o=e.value;e.textContent="";USES[labKind].filter(k=>k!=="g").forEach(k=>e.add(new Option(`${P[k].n}（${P[k].u}）`,k)));if([...e.options].some(x=>x.value===o))e.value=o;graph()}
+$("gx").onchange=graph;
+function graph(){
+  if(mode!=="l")return;
+  const [g,w,h]=ctx("gr"),k=$("gx").value,p=P[k],R=S.lab.filter(r=>r.kind===labKind),L=54,B=h-34,W=w-L-14,H=B-14;
+  let mx=Math.max(10,...R.map(r=>r.res));const st=[2,5,10,20,50,100,200,500].find(s=>mx/s<=5)||500;mx=Math.ceil(mx/st)*st;
+  const X=v=>L+(v-p.min)/(p.max-p.min)*W,Y=v=>B-v/mx*H;
+  g.font="12px sans-serif";g.fillStyle="#4b6379";g.strokeStyle="#d5e2ec";g.lineWidth=1;
+  g.textAlign="right";for(let v=0;v<=mx;v+=st){g.beginPath();g.moveTo(L,Y(v));g.lineTo(L+W,Y(v));g.stroke();g.fillText(v+(v===mx?"枚":""),L-6,Y(v)+4)}
+  g.textAlign="center";const xs=k==="D"?10:p.step*(k==="v"?2:1);for(let v=p.min;v<=p.max;v+=xs)g.fillText(v,X(v),B+17);
+  g.textAlign="left";
+  R.forEach(r=>{g.fillStyle=labKind==="kite"?"#c23122":TINT[r.s.g];g.strokeStyle="#17324d";g.beginPath();g.arc(X(r.s[k]),Y(r.res),6,0,7);g.fill();g.stroke()});
+  if(labKind!=="kite"){let x=L+6;for(const a in GAS){g.fillStyle=TINT[a];g.beginPath();g.arc(x+4,20,5,0,7);g.fill();g.fillStyle="#17324d";g.fillText(GAS[a][0],x+13,24);x+=GAS[a][0].length*13+28}}
+  if(!R.length){g.fillStyle="#4b6379";g.textAlign="center";g.fillText("飛ばすと、ここに点が出ます",L+W/2,B-H/2)}
+}
+addEventListener("resize",()=>{paint();graph()});
+open();
+</script>
+</body>
+</html>
